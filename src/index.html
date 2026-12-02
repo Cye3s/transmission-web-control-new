@@ -38,12 +38,6 @@
 	<script type="text/javascript" src="tr-web-control/script/min/system.min.js?v=20201001"></script>
 	<script type="text/javascript" src="tr-web-control/config.js?v=20200914"></script>
 	<script type="text/javascript" src="tr-web-control/plugin.js?v=20200914"></script>
-	<script type="text/javascript">
-		var nonpc = ["console", "mobile", "tablet", "smarttv", "wearable", "embedded"]
-		if ((nonpc.indexOf($.ua.device.type) != -1) && location.search.getQueryString("devicetype") != "computer") {
-			location.href = "index.mobile.html";
-		}
-	</script>
 </head>
 
 <body>
@@ -61,11 +55,6 @@
 						<span>Theme: </span>
 						<!-- 切换主题 -->
 						<select id="select-themes" style="width:120px;height:25px"></select>
-						<!-- 切换到移动版 -->
-						<a id="toolbar_mobile" href="javascript:location.href = 'index.mobile.html';" class="easyui-linkbutton"
-							data-options="iconCls:'icon-mobile',plain:true" system-tip-lang="toolbar.tip['ui-mobile']"><span
-								system-lang="toolbar['ui-mobile']"></span></a>
-						<span class="button-split">|</span>
 						<!-- 切换到原版 -->
 						<a id="" href="javascript:location.href = 'index.original.html';" class="easyui-linkbutton"
 							data-options="iconCls:'icon-transmission',plain:true" system-tip-lang="toolbar.tip['ui-original']"><span
