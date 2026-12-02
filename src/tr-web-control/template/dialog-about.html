@@ -16,7 +16,6 @@
 			<img id="logo" src="tr-web-control/style/images/logo.png" width="64" height="64"/>
 			<div id="dialog-about-tr-version">Transmission</div>
 			<div id="dialog-about-version">Web Control</div>
-			<div>Copyright © 2012-2019 栽培者</div>
 			<div style="padding: 10px 0 5px 0px;">
 				<a href="https://github.com/ronggang/transmission-web-control" target="_blank" class="easyui-linkbutton" data-options="iconCls:'iconfont tr-icon-github'" system-tip-lang="dialog['about']['home']" system-lang="dialog['about']['home']"></a>
 				<a href="https://github.com/ronggang/transmission-web-control/wiki" target="_blank" class="easyui-linkbutton" data-options="iconCls:'iconfont tr-icon-help'" system-tip-lang="dialog['about']['help']" system-lang="dialog['about']['help']"></a>
@@ -45,7 +44,7 @@
 		system.resetLangText(thisDialog);
 
 		thisDialog.find("#dialog-about-tr-version").html("Transmission: "+system.serverConfig.version+", RPC: "+system.serverConfig["rpc-version"]);
-		thisDialog.find("#dialog-about-version").html("Web Control: "+system.version+" ("+system.codeupdate+")");
+		thisDialog.find("#dialog-about-version").html("Web Control: "+system.version);
 	
 		thisDialog.find("#dialog-about-button-close").click(function()
 		{

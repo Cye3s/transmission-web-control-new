@@ -3,7 +3,7 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 
 // Current system global object
 var system = {
-	version: "1.6.1",
+	version: "1.0.0",
 	rootPath: "tr-web-control/",
 	codeupdate: "20200913",
 	configHead: "transmission-web-control",
@@ -1619,7 +1619,7 @@ var system = {
 			system.serverConfig = result;
 			// Version Information
 			$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
-				", WEB Control: " + system.version + "(" + system.codeupdate + ")");
+				", WEB Control: " + system.version);
 			if (result["alt-speed-enabled"] == true) {
 				system.panel.toolbar.find("#toolbar_alt_speed").linkbutton({
 					iconCls: "iconfont tr-icon-woniu"
