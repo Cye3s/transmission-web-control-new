@@ -2774,7 +2774,14 @@ var system = {
 					
 					break;
 
-					// description
+					// XSS fix: escape seeder-controlled fields
+				case "name":
+				case "creator":
+				case "errorString":
+					value = twcEsc(value);
+					break;
+
+				// description
 				case "comment":
 					value = system.replaceURI(twcEsc(value));
 					break;
@@ -2845,6 +2852,12 @@ var system = {
 			var rowdata = {};
 			for (var key in stats) {
 				switch (key) {
+					// XSS fix: tracker announce URL / server response text
+					case "announce":
+					case "lastAnnounceResult":
+						rowdata[key] = twcEsc(stats[key]);
+						break;
+
 					case "downloadCount":
 					case "leecherCount":
 					case "seederCount":
@@ -2892,6 +2905,10 @@ var system = {
 			var rowdata = {};
 			for (var key in item) {
 				rowdata[key] = item[key];
+			}
+			// XSS fix: peer self-reported client string
+			if (rowdata['clientName'] !== undefined) {
+				rowdata['clientName'] = twcEsc(rowdata['clientName']);
 			}
 
 			if (system.config.ipInfoToken !== '' || system.config.ipInfoFlagUrl !== '') {

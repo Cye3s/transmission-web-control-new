@@ -10,7 +10,7 @@
 
 ## 相对上游 1.6.1 的改动
 
-1. **XSS 修复**：5 处未转义 HTML 汇点改为先经 `twcEsc()` 转义再输出（详见下节）；
+1. **XSS 修复**：8 处未转义 HTML 汇点改为先经 `twcEsc()` 转义再输出（详见下节）；
 2. **jQuery 1.12.4 → 3.7.1**：覆盖 CVE-2019-11358（原型污染）、CVE-2015-9251（跨域 ajax）、
    CVE-2020-11022 / CVE-2020-11023（htmlPrefilter XSS）；
 3. **移除移动端**：删除 `index.mobile.html`、jQuery Mobile 1.3.2/1.4.5、移动版脚本与样式（约 700 KB），
@@ -26,18 +26,20 @@ TWC 在渲染以下字段时直接拼 HTML，没有做转义：
 | # | 位置 | 攻击输入来源 | 后果 |
 |---|---|---|---|
 | 1 | 种子列表名称 / tooltip（`getTorrentNameBar`） | 种子名称、warning、errorString | 种子名即可注入脚本 |
-| 2 | 种子详情"描述"字段 | `.torrent` 的 comment（做种者可任意填写） | 加入种子、打开详情即触发 |
-| 3 | 用户标签名 | 本地标签配置 | 标签名注入 |
-| 4 | 左侧 tracker 树节点文本 | tracker 名称（来自 announce URL） | tracker 名注入 |
-| 5 | 文件列表 name 列 | 种子内文件名 | 文件名注入 |
+| 2 | 种子详情"描述"（comment） | `.torrent` 的 comment（做种者可任意填写） | 加入种子、打开详情即触发 |
+| 3 | 种子详情面板 name / creator / errorString（统一出口的 fallback） | 做种者 / tracker 错误文本 | 与第 2 条同源，详情页另一路渲染 |
+| 4 | 用户标签名 | 本地标签配置 | 标签名注入 |
+| 5 | 左侧 tracker 树节点文本 | tracker 名称（来自 announce URL） | tracker 名注入 |
+| 6 | 文件列表 name 列 | 种子内文件名 | 文件名注入 |
+| 7 | peers 表 client（客户端）列 | 对端握手时自报的客户端字符串 | 与恶意 peer 互联即触发 |
+| 8 | tracker 表 announce / 上次返回结果列 | announce URL / tracker 返回文本 | 恶意 tracker 注入 |
 
-第 2 条最现实：PT 站点的 comment 字段不受审计，恶意 comment 不需要用户点击任何链接，
-只要列表/详情被渲染就会在**已登录的 Web UI 会话**里执行脚本，进而可通过 RPC
+其中 2、3、7 对 PT 场景最现实：comment / creator 由做种者控制，peer 客户端串在握手时就可控；只要列表/详情/peers 页被渲染就会在**已登录的 Web UI 会话**里执行脚本，进而可通过 RPC
 改 `download-dir`、用 `torrent-add` 往 `~/.config/autostart` 写启动项实现持久化。
 
 ## 修了什么
 
-在两个文件头部加入转义函数，并把上述 5 个汇点改为先转义再输出：
+在两个文件头部加入转义函数，并把上述 8 个汇点改为先转义再输出：
 
 ```js
 function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")
