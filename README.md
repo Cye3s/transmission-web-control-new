@@ -8,6 +8,17 @@
 除此之外的代码与上游 1.6.1 完全一致：未升级任何第三方库、未改动任何功能逻辑。
 仓库只稀疏检出 `src/` 目录（上游 `releases/` 等历史产物不带下来）。
 
+## 相对上游 1.6.1 的改动
+
+1. **XSS 修复**：5 处未转义 HTML 汇点改为先经 `twcEsc()` 转义再输出（详见下节）；
+2. **jQuery 1.12.4 → 3.7.1**：覆盖 CVE-2019-11358（原型污染）、CVE-2015-9251（跨域 ajax）、
+   CVE-2020-11022 / CVE-2020-11023（htmlPrefilter XSS）；
+3. **移除移动端**：删除 `index.mobile.html`、jQuery Mobile 1.3.2/1.4.5、移动版脚本与样式（约 700 KB），
+   只保留桌面版；工具条的「移动版」入口和 UA 自动跳转一并去掉；
+4. **版本号 1.0.0**：关于对话框与底部状态栏统一显示 `1.0.0`，去掉构建时间码与版权行。
+
+EasyUI 1.5.4 等其它依赖保持上游原样，未升级。
+
 ## 为什么要修
 
 TWC 在渲染以下字段时直接拼 HTML，没有做转义：
@@ -42,12 +53,13 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 
 ## 部署
 
-TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission：
+TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission。
+因为本版本**删除**了移动版文件与旧 jQuery，请整体覆盖目录，而不是只拷两个 JS：
 
 ```bash
-WEB=/usr/share/transmission/web    # 换成你的实际 web 根
-cp src/tr-web-control/script/system.js         $WEB/tr-web-control/script/system.js
-cp src/tr-web-control/script/min/system.min.js $WEB/tr-web-control/script/min/system.min.js
+WEB=/usr/share/transmission/web            # 换成你的实际 web 根（plus.html 所在目录）
+rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/   # 若不想删多余文件，去掉 --delete
+cp src/index.html $WEB/index.html
 ```
 
 浏览器 Ctrl+F5 强刷。
@@ -58,11 +70,13 @@ cp src/tr-web-control/script/min/system.min.js $WEB/tr-web-control/script/min/sy
 2. 用名称为 `"><img src=x onerror=alert(1)>` 的种子（或把某测试种子的 comment 改成同样内容）验证：
    列表/详情应显示为**纯文本**，不弹 alert。
 
-## 本分支不覆盖的残留风险
+## 已知残留风险
 
-- jQuery 1.12.4 / EasyUI 1.5.4 / jQuery Mobile 1.x 仍为 2013–2016 年版本，存在已知 CVE，未升级；
-- `index.mobile.html`（移动版）用的 `system.mobile.min.js` 未检出同类汇点，未打补丁；
-- 上游已归档，不会有官方修复；此补丁只存在于本 fork 与自行部署的环境。
+- **EasyUI 1.5.4**（2018 年）保持上游原样：未见公开 CVE，但属于老组件，升级到 1.10 需重做主题与部分组件行为，未做；
+- 其它前端依赖同样未升级：jquery.form（2014）、FileSaver、clipboard.js、webui-popover、json2、Base64；
+  这些只用于页面内小功能，未见公开 CVE，但不在维护状态；
+- XSS 只覆盖上面列出的 5 个汇点，不保证 UI 其它位置没有同类问题；
+- 上游已归档，不会有官方修复；本仓库为独立维护版本。
 
 ## 回滚
 
