@@ -1,3 +1,6 @@
+/* XSS fix: HTML escape helper added by CC (2026-12) */
+function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+
 // Current system global object
 var system = {
 	version: "1.6.1",
@@ -1070,7 +1073,7 @@ var system = {
 				var index = ids[i];
 				var item = this.config.labels[index];
 				if (item) {
-					$("<span class='user-label'/>").html(item.name).css({
+					$("<span class='user-label'/>").html(twcEsc(item.name)).css({
 						"background-color": item.color,
 						"color": (getGrayLevel(item.color) > 0.5 ? "#000" : "#fff")
 					}).appendTo(box);
@@ -1872,7 +1875,7 @@ var system = {
 				}
 			}
 			var node = system.panel.left.tree("find", tracker.nodeid);
-			var text = tracker.name + this.showNodeMoreInfos(tracker.count, tracker.size);
+			var text = twcEsc(tracker.name) + this.showNodeMoreInfos(tracker.count, tracker.size);
 			if (node) {
 				system.updateTreeNodeText(tracker.nodeid, text, (tracker.connected ? "iconfont tr-icon-server" : "iconfont tr-icon-server-error"));
 			} else {
@@ -2463,7 +2466,7 @@ var system = {
 		}
 
 
-		return '<span class="' + className + '" title="' + tip + '">' + torrent.name + '</span>';
+		return '<span class="' + className + '" title="' + twcEsc(tip) + '">' + twcEsc(torrent.name) + '</span>';
 	},
 	// Gets the progress bar for the specified torrent
 	getTorrentProgressBar: function (progress, torrent) {
@@ -2773,7 +2776,7 @@ var system = {
 
 					// description
 				case "comment":
-					value = system.replaceURI(value);
+					value = system.replaceURI(twcEsc(value));
 					break;
 
 			}
@@ -2820,7 +2823,7 @@ var system = {
 			var stats = fileStats[index];
 			var percentDone = parseFloat(stats.bytesCompleted / file.length * 100).toFixed(2);
 			datas.push({
-				name: (file.name == torrent.name ? file.name : file.name.substr(namelength)),
+				name: twcEsc(file.name == torrent.name ? file.name : file.name.substr(namelength)),
 				index: index,
 				bytesCompleted: stats.bytesCompleted,
 				percentDone: system.getTorrentProgressBar(percentDone, transmission._status.download),
