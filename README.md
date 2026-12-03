@@ -3,12 +3,12 @@
 > **来源说明**：本仓库是**独立仓库**，不是 GitHub 上的 fork 关系。
 > 代码基线取自 [ronggang/transmission-web-control](https://github.com/ronggang/transmission-web-control)
 > 的 `master`（`054e2ed`，最后版本 1.6.1，上游已于 2025-06 归档，不再维护），
-> 在此基础上**仅做一项改动**：修掉 UI 中 5 处"未转义直接拼 HTML"造成的存储型 XSS。
+> 在此基础上做了安全修复、依赖精简与入口调整，当前版本 **1.0.0**。
+> 逐版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
-除此之外的代码与上游 1.6.1 完全一致：未升级任何第三方库、未改动任何功能逻辑。
 仓库只稀疏检出 `src/` 目录（上游 `releases/` 等历史产物不带下来）。
 
-## 相对上游 1.6.1 的改动
+## 相对上游 1.6.1 的改动（概览）
 
 1. **XSS 修复**：8 处未转义 HTML 汇点改为先经 `twcEsc()` 转义再输出（详见下节）；
 2. **jQuery 1.12.4 → 3.7.1**：覆盖 CVE-2019-11358（原型污染）、CVE-2015-9251（跨域 ajax）、
@@ -26,7 +26,7 @@
 
 EasyUI 1.5.4 等其它依赖保持上游原样，未升级。
 
-## 为什么要修
+## 为什么要修 XSS
 
 TWC 在渲染以下字段时直接拼 HTML，没有做转义：
 
@@ -58,7 +58,7 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 
 两份必须都改：`plus.html` 引用的是 min 版，只改源码版等于没改。
 
-完整改动清单、部署与验证步骤见 [修复说明.md](修复说明.md)。
+完整逐版本变更与验证结论见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 部署
 
