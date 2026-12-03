@@ -15,7 +15,12 @@
    CVE-2020-11022 / CVE-2020-11023（htmlPrefilter XSS）；
 3. **移除移动端**：删除 `index.mobile.html`、jQuery Mobile 1.3.2/1.4.5、移动版脚本与样式（约 700 KB），
    只保留桌面版；工具条的「移动版」入口和 UA 自动跳转一并去掉；
-4. **版本号 1.0.0**：关于对话框与底部状态栏统一显示 `1.0.0`，去掉构建时间码与版权行。
+4. **版本号 1.0.0**：关于对话框与底部状态栏统一显示 `1.0.0`，去掉构建时间码与版权行；
+5. **入口改为 plus.html**：与「同目录下 index.html 为 Transmission 官方 UI」的部署方式对齐，
+   工具条「原版UI」按钮指向 `index.html`（官方 UI），不再引用不存在的 `index.original.html`；
+6. **删除上游遗留功能**：自动更新检查（指向已归档的 ronggang 仓库）、关于对话框中的
+   ronggang 项目链接（只保留本仓库主页）、ua-parser 与 Firefox<60 兼容代码、未使用的 json2；
+7. **修复「原版UI」图标**：`transmission.png` 从 54×54 缩为 16×16，不再被按钮裁切。
 
 EasyUI 1.5.4 等其它依赖保持上游原样，未升级。
 
@@ -49,20 +54,24 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 - `src/tr-web-control/script/system.js` —— 源码版
 - `src/tr-web-control/script/min/system.min.js` —— 页面实际加载的压缩版
 
-两份必须都改：`index.html` 引用的是 min 版，只改源码版等于没改。
+两份必须都改：`plus.html` 引用的是 min 版，只改源码版等于没改。
 
 完整改动清单、部署与验证步骤见 [修复说明.md](修复说明.md)。
 
 ## 部署
 
 TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission。
-因为本版本**删除**了移动版文件与旧 jQuery，请整体覆盖目录，而不是只拷两个 JS：
+入口为 `plus.html`，与同目录的官方 UI `index.html` 并存。因为本版本**删除**了文件（移动版、旧 jQuery、update 检查依赖等），请整体覆盖目录：
 
 ```bash
-WEB=/usr/share/transmission/web            # 换成你的实际 web 根（plus.html 所在目录）
+WEB=/usr/share/transmission/web            # 换成你的实际 web 根（官方 index.html 所在目录）
 rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/   # 若不想删多余文件，去掉 --delete
-cp src/index.html $WEB/index.html
+cp src/plus.html $WEB/plus.html
 ```
+
+> 注意：**不要直接双击 plus.html 用 file:// 打开**——页面需要通过 HTTP 加载翻译与模板，
+> file:// 下 Firefox/Chrome 会拦截这些请求，表现为界面半初始化、对话框空白。
+> 本地快速测试请用 `transmission-daemon` + `TRANSMISSION_WEB_HOME`，访问 `http://127.0.0.1:9091/plus.html`。
 
 浏览器 Ctrl+F5 强刷。
 
@@ -75,9 +84,9 @@ cp src/index.html $WEB/index.html
 ## 已知残留风险
 
 - **EasyUI 1.5.4**（2018 年）保持上游原样：未见公开 CVE，但属于老组件，升级到 1.10 需重做主题与部分组件行为，未做；
-- 其它前端依赖同样未升级：jquery.form（2014）、FileSaver、clipboard.js、webui-popover、json2、Base64；
-  这些只用于页面内小功能，未见公开 CVE，但不在维护状态；
-- XSS 只覆盖上面列出的 5 个汇点，不保证 UI 其它位置没有同类问题；
+- 其它前端依赖同样未升级：jquery.form（2014，种子文件上传用）、FileSaver、clipboard.js、webui-popover、Base64；
+  这些只用于页面内小功能，未见公开 CVE，但不在维护状态；已删除未使用的 json2、ua-parser 及全部移动端文件；
+- XSS 只覆盖上面列出的 8 个汇点，不保证 UI 其它位置没有同类问题；
 - 上游已归档，不会有官方修复；本仓库为独立维护版本。
 
 ## 回滚
