@@ -74,18 +74,25 @@ TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Tra
 
 ### 权限与属主（重要）
 
-**属主改为与 Transmission 运行用户相同，并且只读**——不要用 `root`，也不要给写权限：
+**属主改为与 Transmission 运行用户相同，并且只读**——不要用 `root`，也不要给写权限。
+下面以 Transmission 4.x 的固定路径为例（`/usr/share/transmission/public_html`）：
 
 ```bash
 # 1. 查出 Transmission 实际运行用户（不同发行版不同）
 systemctl show -p User transmission-daemon     # Debian 通常是 debian-transmission，Arch/Fedora 是 transmission
 
-# 2. 属主改为同一个用户/组（以 debian-transmission 为例，按上一条结果替换）
-sudo chown -R debian-transmission:debian-transmission $WEB/tr-web-control $WEB/plus.html
+# 2. 属主改为同一个用户/组（以 Arch/Fedora 的 transmission 为例，Debian 系换成 debian-transmission）
+sudo chown -R transmission:transmission \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
 
 # 3. 去掉所有写权限，只保留读（文件 444、目录 555）
-sudo chmod -R a-w $WEB/tr-web-control $WEB/plus.html
-sudo chmod -R a+rX $WEB/tr-web-control $WEB/plus.html
+sudo chmod -R a-w \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
+sudo chmod -R a+rX \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
 ```
 
 这样做的原因：
@@ -158,14 +165,20 @@ dpkg -L transmission-daemon | grep -E 'public_html|/web/'
 | Fedora / RHEL / Rocky | `transmission` |
 
 ```bash
-# Manjaro/Arch + Transmission 4.x 的实际路径；老版本改成 /usr/share/transmission/web
-WEB=/usr/share/transmission/public_html
-sudo rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/
-sudo cp src/plus.html $WEB/plus.html
+# Manjaro/Arch + Transmission 4.x（固定路径；3.x/2.94 换成 /usr/share/transmission/web）
+sudo rsync -a --delete src/tr-web-control/ \
+  /usr/share/transmission/public_html/tr-web-control/
+sudo cp src/plus.html /usr/share/transmission/public_html/plus.html
 
-sudo chown -R transmission:transmission $WEB/tr-web-control $WEB/plus.html
-sudo chmod -R a-w $WEB/tr-web-control $WEB/plus.html
-sudo chmod -R a+rX $WEB/tr-web-control $WEB/plus.html
+sudo chown -R transmission:transmission \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
+sudo chmod -R a-w \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
+sudo chmod -R a+rX \
+  /usr/share/transmission/public_html/tr-web-control \
+  /usr/share/transmission/public_html/plus.html
 ```
 
 （不想要 `--delete` 可去掉；`sudo` 因为该目录属 root；Debian 系把 `transmission` 换成 `debian-transmission`。
