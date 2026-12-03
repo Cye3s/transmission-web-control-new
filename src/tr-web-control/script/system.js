@@ -49,7 +49,8 @@ var system = {
 			labels: false
 		},
 		labels: [],
-		labelMaps: {}
+		labelMaps: {},
+		ignoreVersion: []
 	},
 	storageKeys: {
 		dictionary: {
@@ -60,6 +61,8 @@ var system = {
 	dictionary: {
 		folders: null
 	},
+	// 检查本项目（Cye3s/transmission-web-control-new）的 GitHub release 更新
+	checkUpdateScript: "https://api.github.com/repos/Cye3s/transmission-web-control-new/releases/latest",
 	contextMenus: {},
 	panel: null,
 	lang: null,
@@ -324,6 +327,8 @@ var system = {
 		this.initTorrentTable();
 		this.connect();
 		this.initEvent();
+		// Check for updates
+		this.checkUpdate();
 	},
 	/**
 	 * 初始化相关事件
@@ -3230,6 +3235,49 @@ var system = {
 		} else {
 			alert(system.lang["public"]["text-browsers-not-support-features"]);
 		}
+	},
+	// 检查本项目是否有新版本（对比 GitHub latest release 的 tag 与 system.version）
+	checkUpdate: function () {
+		$.ajax({
+			url: this.checkUpdateScript,
+			dataType: "json",
+			success: function (result) {
+				if (result && result.tag_name) {
+					var version = result.tag_name.replace(/^v/i, "");
+					if (version == system.version) {
+						$("#area-update-infos").hide();
+						return;
+					}
+					if ($.inArray(version, system.config.ignoreVersion) != -1) {
+						return;
+					}
+					$("#area-update-infos").show();
+					$("#msg-updateInfos").html(twcEsc(system.version) + " -> " + twcEsc(version));
+					var content = $("<div/>");
+					$("<div/>").html(twcEsc(result.name)).appendTo(content);
+					$("<hr/>").appendTo(content);
+					$("<div/>").html(twcEsc(result.body).replace(/\r\n/g, "<br/>").replace(/\n/g, "<br/>")).appendTo(content);
+
+					var toolbar = $("<div style='text-align:right;'/>").appendTo(content);
+					$('<a href="https://github.com/Cye3s/transmission-web-control-new/releases/latest" target="_blank" class="easyui-linkbutton" data-options="iconCls:\'iconfont tr-icon-github\'"/>').html(twcEsc(result.name + " (" + version + ")")).appendTo(toolbar).linkbutton();
+					$("<span/>").html(" ").appendTo(toolbar);
+					$('<button onclick="javascript:system.addIgnoreVersion(\'' + version + '\');" class="easyui-linkbutton" data-options="iconCls:\'iconfont tr-icon-cancel-checked\'"/>').html(system.lang["public"]["text-ignore-this-version"]).appendTo(toolbar).linkbutton();
+
+					$('#button-download-update').webuiPopover({
+						content: content.html(),
+						backdrop: true
+					});
+				}
+			}
+		});
+	},
+	addIgnoreVersion: function (version) {
+		if ($.inArray(version, this.config.ignoreVersion) == -1) {
+			this.config.ignoreVersion.push(version);
+			this.saveConfig();
+		}
+		$('#button-download-update').webuiPopover("hide");
+		$("#area-update-infos").hide();
 	},
 	// Set the language to reload the page		
 	changeLanguages: function (lang) {

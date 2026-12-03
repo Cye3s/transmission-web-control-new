@@ -18,9 +18,11 @@
 4. **版本号 1.0.0**：关于对话框与底部状态栏统一显示 `1.0.0`，去掉构建时间码与版权行；
 5. **入口改为 plus.html**：与「同目录下 index.html 为 Transmission 官方 UI」的部署方式对齐，
    工具条「原版UI」按钮指向 `index.html`（官方 UI），不再引用不存在的 `index.original.html`；
-6. **删除上游遗留功能**：自动更新检查（指向已归档的 ronggang 仓库）、关于对话框中的
-   ronggang 项目链接（只保留本仓库主页）、ua-parser 与 Firefox<60 兼容代码、未使用的 json2；
-7. **修复「原版UI」图标**：`transmission.png` 从 54×54 缩为 16×16，不再被按钮裁切。
+6. **重写自动更新检查**：指向本仓库（`Cye3s/transmission-web-control-new`）的 GitHub latest release，
+   按 tag 与 `system.version` 对比（不再用旧版的日期比较）；release 名称与正文经 `twcEsc` 转义后展示，
+   支持忽略指定版本；关于对话框中的 ronggang 链接（wiki/更新/PT助手/捐赠）已移除，只保留本仓库主页；
+7. **修复「原版UI」图标**：`transmission.png` 从 54×54 缩为 16×16，不再被按钮裁切；
+8. **删除无用旧库**：`ua-parser.min.js`（连同两处 Firefox<60 兼容分支）、未使用的 `json2.min.js`。
 
 EasyUI 1.5.4 等其它依赖保持上游原样，未升级。
 
