@@ -1,4 +1,4 @@
-# transmission-web-control（XSS 修复版）
+# transmission-web-control-new
 
 > **来源说明**：本仓库是**独立仓库**，不是 GitHub 上的 fork 关系。
 > 代码基线取自 [ronggang/transmission-web-control](https://github.com/ronggang/transmission-web-control)
