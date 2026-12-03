@@ -62,18 +62,112 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 
 ## 部署
 
-TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission。
-入口为 `plus.html`，与同目录的官方 UI `index.html` 并存。因为本版本**删除**了文件（移动版、旧 jQuery、update 检查依赖等），请整体覆盖目录：
+TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission。入口为 `plus.html`，
+与官方 UI `index.html` 并存。因为本版本**删除**了文件（移动版、旧 jQuery 等），请整体覆盖目录。
+
+**两种放法**，推荐 B：
+
+- **A. 放进 Transmission 官方 web 目录**——简单，但与发行版包管理的文件混在一起，
+  升级 Transmission 后建议重新覆盖一次（幂等，不会丢数据）；
+- **B. 独立目录 + `TRANSMISSION_WEB_HOME`**——本项目文件与 Transmission 完全隔离，
+  升级 Transmission **不触碰**本项目，最省心。
+
+### 权限：不需要 chown
+
+静态文件只需**可读**，属主保持 `root:root` 即可（系统目录），权限 `644` / 目录 `755`：
 
 ```bash
-WEB=/usr/share/transmission/web            # 换成你的实际 web 根（官方 index.html 所在目录）
-rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/   # 若不想删多余文件，去掉 --delete
-cp src/plus.html $WEB/plus.html
+chmod -R a+rX /path/to/web        # 确保 transmission 进程可读即可
 ```
+
+不需要把文件 `chown` 给 `transmission` 用户——它只读不写；只有 Docker 场景要按容器用户处理（见下）。
+
+### Linux（发行版路径，A 方案）
+
+| 发行版 | web 根目录 |
+|---|---|
+| Debian / Ubuntu | `/usr/share/transmission/web` |
+| Arch / Manjaro | `/usr/share/transmission/web` |
+| Fedora / RHEL / Rocky | `/usr/share/transmission/web` |
+
+```bash
+WEB=/usr/share/transmission/web     # 换成你的实际路径
+sudo rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/
+sudo cp src/plus.html $WEB/plus.html
+```
+
+（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root。）
+
+### Linux（独立目录，B 方案，推荐）
+
+```bash
+sudo mkdir -p /opt/tr-web-control
+sudo rsync -a --delete src/tr-web-control/ /opt/tr-web-control/tr-web-control/
+sudo cp src/plus.html /opt/tr-web-control/plus.html
+sudo chmod -R a+rX /opt/tr-web-control
+```
+
+systemd 里加环境变量（不修改 Transmission 自带 unit 文件）：
+
+```ini
+# /etc/systemd/system/transmission-daemon.service.d/webui.conf
+[Service]
+Environment=TRANSMISSION_WEB_HOME=/opt/tr-web-control
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl restart transmission-daemon
+# 访问 http://<host>:9091/plus.html
+```
+
+### Docker（如 linuxserver/transmission）
+
+```yaml
+services:
+  transmission:
+    volumes:
+      - /volume1/docker/tr-web-ui:/web          # 本项目文件放这里
+    environment:
+      TRANSMISSION_WEB_HOME: /web
+```
+
+```bash
+# 唯一需要处理属主的场景：容器以 PUID:PGID 运行（linuxserver 默认 abc=911:911，
+# 常见配置是 PUID=1026 PGID=101，以你自己的 compose 为准）
+sudo chown -R 1026:101 /volume1/docker/tr-web-ui
+sudo chmod -R a+rX /volume1/docker/tr-web-ui
+```
+
+### Windows
+
+Web UI 由 `transmission-daemon` 提供（Qt 图形客户端没有内置 Web 服务）。两种放法：
+
+```powershell
+# A. 系统安装目录（需要管理员权限）
+Copy-Item -Recurse -Force .\src\tr-web-control 'C:\Program Files\Transmission\web\'
+Copy-Item -Force .\src\plus.html 'C:\Program Files\Transmission\web\'
+
+# 或 B. 独立目录 + 用户环境变量（无需管理员）
+$env:TRANSMISSION_WEB_HOME = 'D:\apps\tr-web-control'
+```
+
+访问 `http://127.0.0.1:9091/plus.html`。
 
 > 注意：**不要直接双击 plus.html 用 file:// 打开**——页面需要通过 HTTP 加载翻译与模板，
 > file:// 下 Firefox/Chrome 会拦截这些请求，表现为界面半初始化、对话框空白。
-> 本地快速测试请用 `transmission-daemon` + `TRANSMISSION_WEB_HOME`，访问 `http://127.0.0.1:9091/plus.html`。
+
+### 与 Transmission 升级的关系
+
+- 本项目是**纯前端静态文件**，与 Transmission 二进制无绑定，**日常小版本升级不影响本项目**；
+  升级只会替换官方 web 文件（`index.html`、`transmission.js` 等），本项目文件是额外文件，A 方案下升级后
+  重新执行一次覆盖命令即可恢复（幂等，纯静态无状态）；
+- 例外：若 Transmission **大版本**（如 4.x → 5.x）改动 RPC 接口或 Web UI 约定导致冲突，
+  **本项目会跟进升级适配**——届时在 [CHANGELOG.md](CHANGELOG.md) 发布对应版本；
+- 部署后可用这条命令确认文件是**本项目版本**而非官方/旧版：
+
+```bash
+grep -c 'twcEsc' /path/to/web/tr-web-control/script/system.js   # 应 > 0
+```
 
 浏览器 Ctrl+F5 强刷。
 
