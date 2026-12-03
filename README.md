@@ -134,23 +134,47 @@ sudo chmod -R u+rwX,go-rwx /var/lib/transmission-daemon   # 700
 
 ### Linux（发行版路径，A 方案，推荐）
 
-| 发行版 | web 根目录 | Transmission 运行用户（默认） |
+**注意：官方 web 目录名随 Transmission 大版本变化，先确认再放：**
+
+| Transmission 版本 | web 根目录 | 说明 |
 |---|---|---|
-| Debian / Ubuntu | `/usr/share/transmission/web` | `debian-transmission` |
-| Arch / Manjaro | `/usr/share/transmission/web` | `transmission` |
-| Fedora / RHEL / Rocky | `/usr/share/transmission/web` | `transmission` |
+| **4.x（当前）** | `/usr/share/transmission/public_html` | 4.0 起改名（源码 `web/public_html` 装到 `share/transmission/public_html`） |
+| 3.x / 2.94 | `/usr/share/transmission/web` | 老路径 |
 
 ```bash
-WEB=/usr/share/transmission/web     # 换成你的实际路径
+# 自查实际是哪个（哪个存在用哪个）
+ls -d /usr/share/transmission/public_html 2>/dev/null \
+  || ls -d /usr/share/transmission/web 2>/dev/null
+
+# 以包管理查询也可确认（按发行版选一条）
+pacman -Ql transmission-cli | grep -E 'public_html|/web/'
+dpkg -L transmission-daemon | grep -E 'public_html|/web/'
+```
+
+| 发行版 | Transmission 运行用户（默认） |
+|---|---|
+| Debian / Ubuntu | `debian-transmission` |
+| Arch / Manjaro | `transmission` |
+| Fedora / RHEL / Rocky | `transmission` |
+
+```bash
+# Manjaro/Arch + Transmission 4.x 的实际路径；老版本改成 /usr/share/transmission/web
+WEB=/usr/share/transmission/public_html
 sudo rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/
 sudo cp src/plus.html $WEB/plus.html
 
-sudo chown -R debian-transmission:debian-transmission $WEB/tr-web-control $WEB/plus.html
+sudo chown -R transmission:transmission $WEB/tr-web-control $WEB/plus.html
 sudo chmod -R a-w $WEB/tr-web-control $WEB/plus.html
 sudo chmod -R a+rX $WEB/tr-web-control $WEB/plus.html
 ```
 
-（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root。**不改任何服务配置**，刷新浏览器即可。）
+（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root；Debian 系把 `transmission` 换成 `debian-transmission`。
+**不改任何服务配置**，刷新浏览器即可。）
+
+> **升级不会被覆盖**：包管理只会替换/删除**包内文件**，本项目新增的 `plus.html`
+> 与 `tr-web-control/` 目录不属于包，`apt/pacman/dnf upgrade` 不会动它们（实测可行）。
+> 唯一的变数是**大版本改目录名**（4.0 把 `web` 改成 `public_html`）：升级后确认一次路径，
+> 旧目录若还在，新路径下再覆盖一次即可；不需要时旧目录可自行清理。
 
 ### Linux（独立目录，B 方案，进阶）
 
@@ -187,6 +211,9 @@ services:
       TRANSMISSION_WEB_HOME: /web
 ```
 
+> 不依赖镜像内置的 web 路径（4.x 是 `/usr/share/transmission/public_html`，3.x 是 `.../web`）：
+> `TRANSMISSION_WEB_HOME` 指到自己的挂载点即可（上例为 `/web`）。
+
 ```bash
 # 容器以 PUID:PGID 运行（linuxserver 默认 abc=911:911，
 # 常见配置是 PUID=1026 PGID=101，以你自己的 compose 为准）
@@ -201,8 +228,9 @@ Web UI 由 `transmission-daemon` 提供（Qt 图形客户端没有内置 Web 服
 
 ```powershell
 # A. 系统安装目录（需要管理员权限，推荐——不用改服务配置）
-Copy-Item -Recurse -Force .\src\tr-web-control 'C:\Program Files\Transmission\web\'
-Copy-Item -Force .\src\plus.html 'C:\Program Files\Transmission\web\'
+# 目录名随版本：4.x 为 public_html，3.x/2.94 为 web，放前先看一眼
+Copy-Item -Recurse -Force .\src\tr-web-control 'C:\Program Files\Transmission\public_html\'
+Copy-Item -Force .\src\plus.html 'C:\Program Files\Transmission\public_html\'
 
 # 或 B. 独立目录 + 用户环境变量（无需管理员）
 $env:TRANSMISSION_WEB_HOME = 'D:\apps\tr-web-control'
@@ -217,8 +245,10 @@ Windows 下 `Program Files` 目录默认仅管理员可写，普通用户与 ser
 ### 与 Transmission 升级的关系
 
 - 本项目是**纯前端静态文件**，与 Transmission 二进制无绑定，**日常小版本升级不影响本项目**；
-  升级只会替换官方 web 文件（`index.html`、`transmission.js` 等），本项目文件是额外文件，A 方案下升级后
-  重新执行一次覆盖命令即可恢复（幂等，纯静态无状态），覆盖后重复上面的 chown/chmod 两步；
+- 本项目文件是**额外文件**，不属于发行版包，`apt/pacman/dnf upgrade` **不会删除它们**，
+  直接放官方目录也不会因升级丢文件（已实测）；
+- 唯一需要留意的是 **大版本改目录名**：4.0 把 `web` 改成了 `public_html`；升级后确认一次路径，
+  若新路径下没有本项目文件，重新覆盖一次即可（幂等，纯静态无状态），覆盖后重复 chown/chmod 两步；
 - 例外：若 Transmission **大版本**（如 4.x → 5.x）改动 RPC 接口或 Web UI 约定导致冲突，
   **本项目会跟进升级适配**——届时在 [CHANGELOG.md](CHANGELOG.md) 发布对应版本；
 - 部署后可用这条命令确认文件是**本项目版本**而非官方/旧版：
