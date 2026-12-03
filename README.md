@@ -65,45 +65,101 @@ function twcEsc(s){s=(s==null?"":String(s));return s.replace(/&/g,"&amp;").repla
 TWC 是纯静态文件，替换后刷新浏览器即生效，不需要重启 Transmission。入口为 `plus.html`，
 与官方 UI `index.html` 并存。因为本版本**删除**了文件（移动版、旧 jQuery 等），请整体覆盖目录。
 
-**两种放法**，推荐 B：
+**两种放法，推荐 A**：
 
-- **A. 放进 Transmission 官方 web 目录**——简单，但与发行版包管理的文件混在一起，
-  升级 Transmission 后建议重新覆盖一次（幂等，不会丢数据）；
-- **B. 独立目录 + `TRANSMISSION_WEB_HOME`**——本项目文件与 Transmission 完全隔离，
-  升级 Transmission **不触碰**本项目，最省心。
+- **A. 放进 Transmission 官方 web 目录（推荐）**——不改任何服务配置，复制文件即可，
+  普通用户最容易上手；
+- **B. 独立目录 + `TRANSMISSION_WEB_HOME`**——需要改 systemd 配置，属于进阶用法，
+  优点是本项目文件与 Transmission 完全隔离。
 
-### 权限：不需要 chown
+### 权限与属主（重要）
 
-静态文件只需**可读**，属主保持 `root:root` 即可（系统目录），权限 `644` / 目录 `755`：
+**属主改为与 Transmission 运行用户相同，并且只读**——不要用 `root`，也不要给写权限：
 
 ```bash
-chmod -R a+rX /path/to/web        # 确保 transmission 进程可读即可
+# 1. 查出 Transmission 实际运行用户（不同发行版不同）
+systemctl show -p User transmission-daemon     # Debian 通常是 debian-transmission，Arch/Fedora 是 transmission
+
+# 2. 属主改为同一个用户/组（以 debian-transmission 为例，按上一条结果替换）
+sudo chown -R debian-transmission:debian-transmission $WEB/tr-web-control $WEB/plus.html
+
+# 3. 去掉所有写权限，只保留读（文件 444、目录 555）
+sudo chmod -R a-w $WEB/tr-web-control $WEB/plus.html
+sudo chmod -R a+rX $WEB/tr-web-control $WEB/plus.html
 ```
 
-不需要把文件 `chown` 给 `transmission` 用户——它只读不写；只有 Docker 场景要按容器用户处理（见下）。
+这样做的原因：
 
-### Linux（发行版路径，A 方案）
+- **最小权限**：即使 Web UI 存在 0day 被利用，攻击者拿到的也是 `transmission` 进程身份，
+  对静态目录**只有读权限**——无法写入或替换 JS、无法落持久化文件，影响被限制在进程内，
+  **不会波及整机**；
+- **不用 root**：文件属主不是 root，避免攻破进程后顺带获得 root 属主文件的改写路径；
+- **维护成本为零**：Transmission 只读不写这些文件，属主设成它不影响任何功能。
 
-| 发行版 | web 根目录 |
-|---|---|
-| Debian / Ubuntu | `/usr/share/transmission/web` |
-| Arch / Manjaro | `/usr/share/transmission/web` |
-| Fedora / RHEL / Rocky | `/usr/share/transmission/web` |
+> 更新本项目文件时用 `sudo` 覆盖即可（root 不受属主限制），覆盖后**重新执行一次第 2、3 步**，
+> 更新完仍然是 `transmission` 属主 + 只读状态。
+
+#### 需要写权限的部分：落在数据目录，不在 web 目录
+
+Web UI 里的"修改下载目录""重命名文件"等操作，是**通过 Transmission RPC 发起**的，
+真正执行写入的是 `transmission` 进程，写的是下载目录与 Transmission 配置目录——
+**本项目静态文件始终只需要只读**，给 web 目录加写权限没有意义，只会扩大攻击面。
+
+需要写权限的目录按下表配置（以最小可用为原则）：
+
+| 目录 | 谁写 | 建议权限 | 说明 |
+|---|---|---|---|
+| web 静态目录（本项目） | 只读 | `transmission` 属主，文件 444 / 目录 555 | 改 JS 也需 root，攻破进程也改不了 |
+| 下载目录（含改名） | transmission | `transmission` 属主，`750`（owner rwx） | 不要 `777`，不要 root 属主+`a+w` |
+| 配置目录（`settings.json`、`torrents/`、`resume/`、`stats.json`） | transmission | `transmission` 属主，`700` | 保存下载目录设置、会话状态 |
+
+```bash
+# 示例：Debian 系（按实际路径与用户名调整）
+sudo chown -R debian-transmission:debian-transmission /srv/downloads
+sudo chmod -R u+rwX,go-rwx /srv/downloads          # 750
+sudo chown -R debian-transmission:debian-transmission /var/lib/transmission-daemon
+sudo chmod -R u+rwX,go-rwx /var/lib/transmission-daemon   # 700
+```
+
+最小权限要点：
+
+- daemon **不要用 root 运行**（发行版默认即 `transmission` 用户，保持默认）；
+- 下载目录 / 配置目录**只给 transmission 属主读写**，不要 `777`、不要 `chmod -R a+w`；
+- 不要给 `transmission` 用户 `sudo`、不要加入 `root`/`wheel` 等特权组；
+- 如果希望 UI 能把新任务建到某个目录，那个目录必须对 transmission 可写——这属于**数据目录**，
+  与 web 目录无关。
+
+这样即便 Web UI 出现 0day 被利用，攻击面也只能落在 transmission 用户自己的下载/配置目录内，
+拿不到 web 目录的写权限，也无法借 root 属主文件或 sudo 提权，**不会波及整机**。
+
+### Linux（发行版路径，A 方案，推荐）
+
+| 发行版 | web 根目录 | Transmission 运行用户（默认） |
+|---|---|---|
+| Debian / Ubuntu | `/usr/share/transmission/web` | `debian-transmission` |
+| Arch / Manjaro | `/usr/share/transmission/web` | `transmission` |
+| Fedora / RHEL / Rocky | `/usr/share/transmission/web` | `transmission` |
 
 ```bash
 WEB=/usr/share/transmission/web     # 换成你的实际路径
 sudo rsync -a --delete src/tr-web-control/ $WEB/tr-web-control/
 sudo cp src/plus.html $WEB/plus.html
+
+sudo chown -R debian-transmission:debian-transmission $WEB/tr-web-control $WEB/plus.html
+sudo chmod -R a-w $WEB/tr-web-control $WEB/plus.html
+sudo chmod -R a+rX $WEB/tr-web-control $WEB/plus.html
 ```
 
-（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root。）
+（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root。**不改任何服务配置**，刷新浏览器即可。）
 
-### Linux（独立目录，B 方案，推荐）
+### Linux（独立目录，B 方案，进阶）
 
 ```bash
 sudo mkdir -p /opt/tr-web-control
 sudo rsync -a --delete src/tr-web-control/ /opt/tr-web-control/tr-web-control/
 sudo cp src/plus.html /opt/tr-web-control/plus.html
+sudo chown -R transmission:transmission /opt/tr-web-control
+sudo chmod -R a-w /opt/tr-web-control
 sudo chmod -R a+rX /opt/tr-web-control
 ```
 
@@ -132,9 +188,10 @@ services:
 ```
 
 ```bash
-# 唯一需要处理属主的场景：容器以 PUID:PGID 运行（linuxserver 默认 abc=911:911，
+# 容器以 PUID:PGID 运行（linuxserver 默认 abc=911:911，
 # 常见配置是 PUID=1026 PGID=101，以你自己的 compose 为准）
 sudo chown -R 1026:101 /volume1/docker/tr-web-ui
+sudo chmod -R a-w /volume1/docker/tr-web-ui
 sudo chmod -R a+rX /volume1/docker/tr-web-ui
 ```
 
@@ -143,7 +200,7 @@ sudo chmod -R a+rX /volume1/docker/tr-web-ui
 Web UI 由 `transmission-daemon` 提供（Qt 图形客户端没有内置 Web 服务）。两种放法：
 
 ```powershell
-# A. 系统安装目录（需要管理员权限）
+# A. 系统安装目录（需要管理员权限，推荐——不用改服务配置）
 Copy-Item -Recurse -Force .\src\tr-web-control 'C:\Program Files\Transmission\web\'
 Copy-Item -Force .\src\plus.html 'C:\Program Files\Transmission\web\'
 
@@ -151,7 +208,8 @@ Copy-Item -Force .\src\plus.html 'C:\Program Files\Transmission\web\'
 $env:TRANSMISSION_WEB_HOME = 'D:\apps\tr-web-control'
 ```
 
-访问 `http://127.0.0.1:9091/plus.html`。
+Windows 下 `Program Files` 目录默认仅管理员可写，普通用户与 service 账户只读访问——效果与上面的
+“只读”要求一致，无需额外设权限。访问 `http://127.0.0.1:9091/plus.html`。
 
 > 注意：**不要直接双击 plus.html 用 file:// 打开**——页面需要通过 HTTP 加载翻译与模板，
 > file:// 下 Firefox/Chrome 会拦截这些请求，表现为界面半初始化、对话框空白。
@@ -160,7 +218,7 @@ $env:TRANSMISSION_WEB_HOME = 'D:\apps\tr-web-control'
 
 - 本项目是**纯前端静态文件**，与 Transmission 二进制无绑定，**日常小版本升级不影响本项目**；
   升级只会替换官方 web 文件（`index.html`、`transmission.js` 等），本项目文件是额外文件，A 方案下升级后
-  重新执行一次覆盖命令即可恢复（幂等，纯静态无状态）；
+  重新执行一次覆盖命令即可恢复（幂等，纯静态无状态），覆盖后重复上面的 chown/chmod 两步；
 - 例外：若 Transmission **大版本**（如 4.x → 5.x）改动 RPC 接口或 Web UI 约定导致冲突，
   **本项目会跟进升级适配**——届时在 [CHANGELOG.md](CHANGELOG.md) 发布对应版本；
 - 部署后可用这条命令确认文件是**本项目版本**而非官方/旧版：
