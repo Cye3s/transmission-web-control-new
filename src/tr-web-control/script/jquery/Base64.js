@@ -41,6 +41,10 @@ function Base64() {
  
 	// public method for decoding
 	var decode_bytes = this.decode_bytes = function (input) {
+		// 非字符串（如 Transmission 未返回 pieces）时返回空串，避免抛错中断调用方的渲染流程
+		if (typeof input !== "string") {
+			return "";
+		}
 		var output = "";
 		var chr1, chr2, chr3;
 		var enc1, enc2, enc3, enc4;

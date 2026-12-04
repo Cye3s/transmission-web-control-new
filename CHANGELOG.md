@@ -48,9 +48,11 @@ CVE-2015-9251（跨域 ajax）、CVE-2020-11022 / CVE-2020-11023（htmlPrefilter
 ### 修复（Fixed）
 
 - 「原版UI」按钮图标：`transmission.png` 54×54 缩为 16×16，不再被按钮裁切。
-- 种子属性面板标签页由左侧竖排（`tabPosition:'left'`）改为顶部横排：面板高度不足时
-  竖排标签会被裁掉，且 EasyUI 1.5.4 在左侧位置不启用滚动箭头，被裁掉的标签无法点击；
-  横排后 5 个标签在任意面板高度下均可见。
+- **种子属性面板不显示数据（文件 / 服务器 / 用户列表全为空）**：
+  - `updateCurrentPageDatas` 用 jQuery 对象的 `.selector` 属性判断表格类型，该属性自 jQuery 3 起已移除，
+    读取即 `TypeError`，中断整个填充流程；改为用 `attr("id")` 判断；
+  - `fillTorrentBaseInfos` 对 `torrent.pieces` 无条件调用 `Base64.decode_bytes`，Transmission 未返回
+    pieces（磁力元数据未就绪、校验中等）时抛错，同样中断后续列表填充；改为 pieces 缺失时跳过 piece 图渲染。
 - 种子属性面板「设置」页 5 个数字输入框（`numberspinner`）宽度为 0、只剩上下箭头：
   这些控件在未选中的 tab（`display:none`）中初始化，EasyUI 量得 `outerWidth()=0` 并固化；
   改为显式 `style="width:120px"`，使宽度不再依赖初始化时的可见性。
@@ -73,5 +75,6 @@ CVE-2015-9251（跨域 ajax）、CVE-2020-11022 / CVE-2020-11023（htmlPrefilter
   布局 / 主题下拉 / 关于对话框 / 搜索框 / 原版UI 图标均正常，无 404、无 JS 报错；
 - XSS payload（`"><img src=x onerror=…>`）实测 8 个汇点全部渲染为纯文本，
   无 img/script 元素创建、onerror 未触发；
-- 种子属性面板：Chromium 与 Firefox 下 5 个标签横排均可见（面板高度压到 96 px 仍全部可见），
+- 种子属性面板用本地模拟 RPC（1 个含 3 文件 / 1 tracker / 2 peers 的种子）验证：
+  `pieces` 缺失与正常两种情况下列表均正常填充（3 / 1 / 2 行），32 个 piece 时 piece 图渲染 32 格；
   5 个数字输入框输入区正常（`.textbox-text` 不再是 0 宽）。

@@ -2669,7 +2669,8 @@ var system = {
 			datas = datas.sort(arrayObjectSort(orderField, _options.sortOrder));
 		}
 
-		var isFileTable = (sourceTable.selector.indexOf("#torrent-files-table")!=-1);
+		// jQuery 3 已移除 jQuery 对象的 selector 属性，改用 id 判断
+		var isFileTable = (sourceTable.attr("id") == "torrent-files-table");
 		var tableData = sourceTable.datagrid("getData");
 		var isFileFilterMode = isFileTable && !!tableData.filterString && tableData.torrentId==system.currentTorrentId;
 		if (isFileFilterMode){
@@ -2781,6 +2782,12 @@ var system = {
 			}
 			system.panel.attribute.find("#torrent-attribute-value-" + key).html(value);
 		});
+		// Transmission 在部分情况下不返回 pieces（磁力元数据未就绪、校验中等）：
+		// 缺失时跳过 piece 图渲染，避免抛错中断后续文件/服务器/用户列表的填充
+		if (typeof torrent.pieces !== "string" || !torrent.pieceCount) {
+			system.panel.attribute.find("#torrent-attribute-pieces").html("");
+			return;
+		}
 		var pieces = new Base64().decode_bytes(torrent.pieces);
 		var piece = 0;
 		var pieceCount = torrent.pieceCount;
