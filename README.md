@@ -181,8 +181,18 @@ sudo chmod -R a+rX \
   /usr/share/transmission/public_html/plus.html
 ```
 
-（不想要 `--delete` 可去掉；`sudo` 因为该目录属 root；Debian 系把 `transmission` 换成 `debian-transmission`。
+（`sudo` 因为该目录属 root；Debian 系把 `transmission` 换成 `debian-transmission`。
 **不改任何服务配置**，刷新浏览器即可。）
+
+> **关于 `--delete`**
+> - **作用**：让目标目录与源 `tr-web-control/` 完全一致——源里已删除的文件
+>   （如旧版移动端页面、`ua-parser.min.js`）在目标目录也会被删除，从 1.6.1 升级上来时能清掉残留。
+> - **范围**：只影响 `public_html/tr-web-control/` 这一层。`public_html` 下的官方 `index.html`、
+>   以及单独 `cp` 过去的 `plus.html` 都不在 rsync 目标内，不会被删。
+> - **什么时候去掉**：`tr-web-control/` 里还放了自己的主题、插件等文件时必须去掉，否则会被一并删除；
+>   去掉后 rsync 只覆盖和新增，旧文件会一直留在目标目录（不影响运行，需自行清理）。
+> - **建议**：首次部署可保留；不确定时先加 `--dry-run` 看清单：
+>   `sudo rsync -a --delete --dry-run src/tr-web-control/ /usr/share/transmission/public_html/tr-web-control/`
 
 > **升级不会被覆盖**：包管理只会替换/删除**包内文件**，本项目新增的 `plus.html`
 > 与 `tr-web-control/` 目录不属于包，`apt/pacman/dnf upgrade` 不会动它们（实测可行）。
@@ -199,6 +209,8 @@ sudo chown -R transmission:transmission /opt/tr-web-control
 sudo chmod -R a-w /opt/tr-web-control
 sudo chmod -R a+rX /opt/tr-web-control
 ```
+
+（B 方案的目录完全由本项目管理，保留 `--delete` 更干净，没有误删风险。）
 
 systemd 里加环境变量（不修改 Transmission 自带 unit 文件）：
 
@@ -254,6 +266,9 @@ Windows 下 `Program Files` 目录默认仅管理员可写，普通用户与 ser
 
 > 注意：**不要直接双击 plus.html 用 file:// 打开**——页面需要通过 HTTP 加载翻译与模板，
 > file:// 下 Firefox/Chrome 会拦截这些请求，表现为界面半初始化、对话框空白。
+>
+> `Copy-Item -Force` 是覆盖式复制，**不会删除**目标目录里的旧文件；从旧版本升级时若要清理残留
+> （如已从项目移除的移动端目录），需手动删除目标目录中多余的文件。
 
 ### 与 Transmission 升级的关系
 
@@ -270,7 +285,8 @@ Windows 下 `Program Files` 目录默认仅管理员可写，普通用户与 ser
 grep -c 'twcEsc' /path/to/web/tr-web-control/script/system.js   # 应 > 0
 ```
 
-浏览器 Ctrl+F5 强刷。
+浏览器刷新即可：`plus.html` 引用的脚本带 `?v=` 版本参数，普通刷新就会取到新版；
+若仍显示旧界面，再 Ctrl+F5 强制刷新。
 
 ## 验证
 
